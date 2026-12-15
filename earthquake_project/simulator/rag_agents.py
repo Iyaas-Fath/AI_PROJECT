@@ -62,7 +62,6 @@ class MultiAgentRagOrchestrator:
         q = question.strip()
         topic = self._detect_topic(q)
 
-        # Phase 1 & 2: Specialized query generation + centralized execution across 3 data stores.
         sql_agent = self._run_seismic_sql_agent(topic, snapshot)
         buoy_agent = self._run_maritime_nosql_agent(topic, snapshot)
         doc_agent = self._run_graph_doc_agent(q, topic)
