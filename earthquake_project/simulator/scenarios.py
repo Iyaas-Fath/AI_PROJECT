@@ -46,7 +46,7 @@ def _series(times, mags, depth, potential, buoy, noise, source) -> tuple[Percept
     )
 
 
-# Semua angka di bawah adalah data simulasi, bukan rekaman sensor BMKG.
+
 SCENARIOS: tuple[Scenario, ...] = (
     Scenario(
         id="normal",
