@@ -1,0 +1,764 @@
+<!doctype html>
+<html lang="id" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Simulator Peringatan Dini EAS: Kelompok 1</title>
+  <meta name="description" content="Simulator Kelompok 1: perbandingan Simple Reflex Agent dan Model-Based Rational Agent dengan TV Digital EAS serta arsitektur Multi-Agen RAG.">
+  <link rel="preload" href="{{ url_for('static', filename='fonts/barlow-condensed-latin-800-normal.woff2') }}" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="{{ url_for('static', filename='fonts/ibm-plex-sans-latin-400-normal.woff2') }}" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}">
+  <script>
+    (function () {
+      var t = localStorage.getItem("ews-theme");
+      if (t === "light" || t === "dark") document.documentElement.dataset.theme = t;
+    })();
+  </script>
+</head>
+<body>
+  <a class="skip" href="#main-workspace">Lewati ke konten utama</a>
+
+  <div class="shell" id="top">
+    <header class="topbar">
+      <div class="topbar-inner">
+        <div class="brand-cluster">
+          <a class="wordmark" href="#top" aria-label="Peringatan Dini EAS, ke atas halaman">
+            <span class="wordmark-main">Peringatan Dini EAS</span>
+            <span class="wordmark-sub">Kelompok 1 · Kecerdasan Buatan</span>
+          </a>
+        </div>
+
+        <nav class="studio-tabs" role="tablist" aria-label="Tampilan Studio">
+          <button type="button" role="tab" id="nav-tab-sim" class="studio-tab" aria-selected="true" aria-controls="view-sim">Simulator</button>
+          <button type="button" role="tab" id="nav-tab-rag" class="studio-tab" aria-selected="false" aria-controls="view-rag" tabindex="-1">Multi-Agen RAG</button>
+          <button type="button" role="tab" id="nav-tab-logic" class="studio-tab" aria-selected="false" aria-controls="view-logic" tabindex="-1">Logika &amp; PEAS</button>
+          <button type="button" role="tab" id="nav-tab-history" class="studio-tab" aria-selected="false" aria-controls="view-history" tabindex="-1">Riwayat</button>
+        </nav>
+
+        <div class="topbar-actions">
+          <button type="button" id="theme-toggle" class="btn btn-outline btn-compact" aria-pressed="false">Mode Terang</button>
+          <button type="button" id="btn-open-chat" class="btn btn-outline btn-compact" aria-controls="chat" aria-expanded="false" data-open-chat>Tanya AI</button>
+          <span id="global-status-badge" class="status-badge" data-level="MONITORING" role="status" aria-live="polite">
+            <span id="global-status-text">MONITORING</span>
+          </span>
+        </div>
+      </div>
+    </header>
+
+    <main id="main-workspace" class="workspace">
+
+      <section id="view-sim" role="tabpanel" aria-labelledby="nav-tab-sim" class="view-stack">
+
+        <div class="broadcast-intro">
+          <div class="intro-main">
+            <h1 class="display-title">Getaran 4,4&nbsp;SR. <span class="display-split">Gempa, atau truk lewat?</span></h1>
+            <p class="lede">Dua agen membaca sensor yang sama: seismometer, InaTEWS, dan InaBuoy. Agen refleks langsung membunyikan sirene begitu getaran melewati 4,0&nbsp;SR. Agen rasional mengingat riwayat, menyaring noise, lalu baru memutus siaran TV kalau keyakinannya mencapai C_MIN.</p>
+            <div class="intro-actions">
+              <a class="btn btn-ember btn-lg" href="#studio-grid">Jalankan simulasi</a>
+              <button type="button" class="btn btn-outline btn-lg" data-open-chat>Tanya AI soal materi</button>
+              <button type="button" class="btn btn-ghost btn-lg" data-jump-tab="nav-tab-rag">Arsitektur Multi-Agen RAG</button>
+            </div>
+          </div>
+
+          <div class="rulebook" aria-label="Perbandingan aturan kedua agen">
+            <div class="rule-block">
+              <p class="rule-heading">Simple Reflex Agent</p>
+              <p class="rule-code"><code>IF getaran ≥ 4,0 SR</code><br><code>THEN break-in TV + sirene</code></p>
+              <p class="muted-text">Hanya melihat pembacaan saat ini. Tidak punya ingatan.</p>
+            </div>
+            <div class="rule-block">
+              <p class="rule-heading text-ember">Model-Based Rational Agent</p>
+              <ol class="rule-list">
+                <li>Simpan pembacaan ke riwayat (6 terakhir)</li>
+                <li>Potong keyakinan jika pola noise tinggi</li>
+                <li>Keyakinan ≥ C_MIN? Tentukan level</li>
+                <li>Aktifkan TV EAS, simpan state</li>
+              </ol>
+            </div>
+          </div>
+
+          <figure class="intro-trace">
+            <canvas id="intro-canvas" width="1200" height="96" aria-hidden="true"></canvas>
+            <figcaption>Jejak magnitudo skenario simulasi Palu 2018 (angka buatan, bukan rekaman BMKG). Garis putus: ambang 4,0&nbsp;SR.</figcaption>
+          </figure>
+        </div>
+
+        <p class="sim-error" id="sim-error" role="alert" hidden></p>
+
+        <div id="studio-grid" class="studio-grid">
+
+          <div class="studio-left">
+            <section class="panel" aria-labelledby="percept-heading">
+              <header class="panel-head">
+                <h2 id="percept-heading" class="panel-title">Pembacaan Sensor (Percept)</h2>
+                <span class="mono-meta" id="readout-meta">BELUM ADA PEMBACAAN</span>
+              </header>
+
+              <dl class="sensor-strip">
+                <div class="metric-cell">
+                  <dt class="label-sm">Seismometer</dt>
+                  <dd class="mono-lg" id="val-mag">–</dd>
+                  <dd class="mono-sm muted-text" id="val-depth">Kedalaman –</dd>
+                </div>
+                <div class="metric-cell">
+                  <dt class="label-sm">InaTEWS</dt>
+                  <dd class="mono-lg" id="val-pot">–</dd>
+                  <dd class="mono-sm muted-text">Potensi tsunami</dd>
+                </div>
+                <div class="metric-cell">
+                  <dt class="label-sm">InaBuoy</dt>
+                  <dd class="mono-lg" id="val-buoy">–</dd>
+                  <dd class="mono-sm muted-text">Anomali laut</dd>
+                </div>
+                <div class="metric-cell" id="noise-cell" data-warn="false">
+                  <dt class="label-sm">Noise Non-Tektonik</dt>
+                  <dd class="mono-lg" id="val-noise">–</dd>
+                  <dd class="mono-sm muted-text" id="val-source">Truk / tambang</dd>
+                </div>
+              </dl>
+              <p class="latency-bar" id="latency" aria-live="polite">Waktu respons komputasi akan diukur saat pembacaan pertama dikirim (target standar &lt; 30 detik).</p>
+            </section>
+
+            <section class="panel" aria-labelledby="chart-heading">
+              <header class="panel-head">
+                <h2 id="chart-heading" class="panel-title">Jejak Seismogram vs Keyakinan Agen</h2>
+                <ul class="chart-legend" aria-label="Legenda grafik">
+                  <li><span class="swatch swatch-mag" aria-hidden="true"></span>Magnitudo (SR)</li>
+                  <li><span class="swatch swatch-conf" aria-hidden="true"></span>Keyakinan (%)</li>
+                  <li><span class="swatch swatch-thr" aria-hidden="true"></span>Ambang 4,0 SR / C_MIN</li>
+                </ul>
+              </header>
+              <div class="chart-box">
+                <canvas id="chart" width="960" height="240" role="img" aria-label="Grafik magnitudo seismometer dan keyakinan agen rasional per pembacaan"></canvas>
+                <div class="chart-empty" id="chart-empty">
+                  <p>Belum ada pembacaan di sesi ini. Pilih skenario di konsol bawah lalu tekan <strong>Kirim Pembacaan</strong>.</p>
+                </div>
+              </div>
+            </section>
+
+            <div class="duel-grid" aria-label="Perbandingan keputusan kedua agen">
+              <article class="panel agent-card" id="agent-sra" aria-labelledby="sra-title">
+                <header class="agent-card-head">
+                  <div class="agent-title-row">
+                    <h3 id="sra-title" class="panel-title">Simple Reflex Agent</h3>
+                    <span class="status-badge" id="sra-badge" data-level="MONITORING">BELUM ADA DATA</span>
+                  </div>
+                  <p class="mono-sm muted-text">IF getaran ≥ 4,0 SR THEN break-in TV + sirene</p>
+                </header>
+                <ul class="reasons" aria-label="Alasan keputusan Simple Reflex Agent">
+                  <li class="muted-text">Menunggu pembacaan sensor pertama.</li>
+                </ul>
+                <dl class="score-strip">
+                  <div>
+                    <dt class="label-sm">Alarm Palsu</dt>
+                    <dd class="mono-lg" data-score="false">0</dd>
+                  </div>
+                  <div>
+                    <dt class="label-sm">Break-In</dt>
+                    <dd class="mono-lg" data-score="breaks">0</dd>
+                  </div>
+                  <div>
+                    <dt class="label-sm">Telat</dt>
+                    <dd class="mono-lg" data-score="delay">–</dd>
+                  </div>
+                </dl>
+              </article>
+
+              <article class="panel agent-card agent-card-rational" id="agent-mbra" aria-labelledby="mbra-title">
+                <header class="agent-card-head">
+                  <div class="agent-title-row">
+                    <h3 id="mbra-title" class="panel-title text-ember">Model-Based Rational Agent</h3>
+                    <span class="status-badge" id="mbra-badge" data-level="MONITORING">BELUM ADA DATA</span>
+                  </div>
+                  <p class="mono-sm muted-text">Riwayat 6 bacaan · Filter noise · Ambang C_MIN</p>
+                </header>
+                <ul class="reasons" aria-label="Alasan keputusan Model-Based Rational Agent">
+                  <li class="muted-text">Menunggu pembacaan sensor pertama.</li>
+                </ul>
+                <dl class="score-strip">
+                  <div>
+                    <dt class="label-sm">Alarm Palsu</dt>
+                    <dd class="mono-lg" data-score="false">0</dd>
+                  </div>
+                  <div>
+                    <dt class="label-sm">Break-In</dt>
+                    <dd class="mono-lg" data-score="breaks">0</dd>
+                  </div>
+                  <div>
+                    <dt class="label-sm">Telat</dt>
+                    <dd class="mono-lg" data-score="delay">–</dd>
+                  </div>
+                </dl>
+              </article>
+            </div>
+          </div>
+
+          <div class="studio-right">
+            <article class="panel panel-raised" aria-labelledby="tv-heading">
+              <header class="panel-head">
+                <h2 id="tv-heading" class="panel-title">Monitor TV Digital EAS</h2>
+                <span class="mono-sm muted-text" id="tv-mode-label">SIARAN NORMAL</span>
+              </header>
+
+              <div class="tv-frame" id="tv-frame" data-break="false" data-level="MONITORING" role="status" aria-live="polite" aria-atomic="true">
+                <div class="tv-bar">
+                  <span>TV DIGITAL INDONESIA · CH 01</span>
+                  <span>SIMULASI EAS</span>
+                </div>
+                <div class="tv-body">
+                  <p class="tv-kicker" id="tv-kicker">STATUS: PEMANTAUAN RUTIN</p>
+                  <p class="tv-headline" id="tv-headline">Tidak ada peringatan publik aktif</p>
+                  <p class="tv-detail" id="tv-detail">Siaran berjalan normal. Kirim pembacaan sensor untuk melihat respons TV Digital EAS.</p>
+                  <ul class="tv-actions" id="tv-actions"></ul>
+                </div>
+                <div class="tv-foot">
+                  <span id="tv-siren-state">SIRENE: NONAKTIF</span>
+                  <span id="tv-agent-tag">KENDALI: AGEN RASIONAL</span>
+                </div>
+              </div>
+
+              <div class="tv-controls">
+                <button type="button" id="btn-siren-toggle" class="btn btn-outline" aria-pressed="true">Sirene: Aktif</button>
+                <button type="button" id="btn-open-eas" class="btn btn-eas-trigger">Uji Break-In Layar Penuh</button>
+              </div>
+              <label class="inline-check">
+                <input type="checkbox" id="pref-breakin" checked>
+                <span>Buka layar penuh otomatis saat agen rasional memicu peringatan</span>
+              </label>
+            </article>
+
+            <section class="panel" aria-labelledby="state-heading">
+              <header class="panel-head">
+                <h2 id="state-heading" class="panel-title">Evaluasi Confidence &amp; Internal State</h2>
+                <output class="mono-lg text-ember" id="conf-out">–</output>
+              </header>
+
+              <div class="gauge-wrap">
+                <div class="gauge-track" id="conf-meter" role="meter" aria-label="Keyakinan agen rasional" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-valuetext="Belum dihitung">
+                  <div class="gauge-fill" id="conf-fill"></div>
+                  <div class="gauge-cmin" id="conf-cmin"></div>
+                </div>
+                <div class="gauge-scale">
+                  <span>0%</span>
+                  <span class="text-sulfur" id="cmin-label">C_MIN: 85%</span>
+                  <span>100%</span>
+                </div>
+                <div class="slider-field">
+                  <label for="c-min" class="label-sm">Ubah Ambang Minimum C_MIN (50% sampai 99%): <output id="c-min-out" for="c-min">85%</output></label>
+                  <input type="range" id="c-min" min="50" max="99" step="1" value="85">
+                </div>
+              </div>
+
+              <dl class="comp-grid">
+                <div class="comp-cell">
+                  <dt>Sinyal</dt>
+                  <dd id="comp-signal">–</dd>
+                </div>
+                <div class="comp-cell">
+                  <dt>Konsistensi</dt>
+                  <dd id="comp-persistence">–</dd>
+                </div>
+                <div class="comp-cell">
+                  <dt>Faktor Noise</dt>
+                  <dd id="comp-noise_factor">–</dd>
+                </div>
+                <div class="comp-cell">
+                  <dt>Skor Tsunami</dt>
+                  <dd id="comp-tsunami_score">–</dd>
+                </div>
+              </dl>
+
+              <div class="memory-wrap">
+                <div class="memory-head">
+                  <span class="label-sm" id="history-label">Riwayat Memori Agen (0 dari 6)</span>
+                  <span class="mono-sm" id="state-mode-pill" data-mode="NORMAL">STATE: NORMAL · TENANG 0</span>
+                </div>
+                <ol class="memory-slots" id="history" aria-labelledby="history-label"></ol>
+              </div>
+            </section>
+          </div>
+        </div>
+
+        <section class="console-panel" aria-labelledby="console-heading">
+          <div class="console-top">
+            <div class="console-scenarios">
+              <div class="console-head-row">
+                <h2 id="console-heading" class="label-sm">Pilih Skenario Uji</h2>
+                <span class="mono-sm muted-text" id="progress" aria-live="polite">Memuat daftar skenario...</span>
+              </div>
+              <div class="scenario-chips" id="scenario-list" role="radiogroup" aria-label="Pilih skenario simulasi"></div>
+            </div>
+
+            <div class="console-actions">
+              <button type="button" id="btn-next" class="btn btn-ember" disabled>Kirim Pembacaan</button>
+              <button type="button" id="btn-play" class="btn btn-outline" disabled aria-pressed="false">Putar Otomatis</button>
+              <button type="button" id="btn-toggle-manual" class="btn btn-outline" aria-expanded="false" aria-controls="manual-panel">Input Manual</button>
+              <button type="button" id="btn-reset" class="btn btn-ghost">Reset Sesi</button>
+            </div>
+          </div>
+
+          <div class="scenario-banner" id="scenario-detail" aria-live="polite" hidden>
+            <p><strong id="scenario-title-active"></strong>: <span id="scenario-summary"></span></p>
+            <p class="muted-text"><strong>Ekspektasi:</strong> <span id="scenario-expect"></span></p>
+            <p class="muted-text" id="scenario-case" hidden></p>
+          </div>
+
+          <form id="manual-panel" class="manual-panel" novalidate hidden>
+            <div class="manual-grid">
+              <div class="field">
+                <label for="m-source">Sumber Sebenarnya</label>
+                <select id="m-source" name="source">
+                  <option value="tektonik">Gempa tektonik</option>
+                  <option value="truk">Truk besar melintas</option>
+                  <option value="tambang">Peledakan tambang</option>
+                  <option value="tidak_diketahui">Tidak diketahui</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="m-mag">Magnitudo (0 sampai 10 SR)</label>
+                <input id="m-mag" type="number" min="0" max="10" step="0.1" value="5.4">
+              </div>
+              <div class="field">
+                <label for="m-depth">Kedalaman (0 sampai 700 km)</label>
+                <input id="m-depth" type="number" min="0" max="700" step="1" value="15">
+              </div>
+              <div class="field">
+                <label for="m-pot">Potensi InaTEWS (0 sampai 100%)</label>
+                <input id="m-pot" type="number" min="0" max="100" step="1" value="5">
+              </div>
+              <div class="field">
+                <label for="m-buoy">Anomali InaBuoy (0 sampai 500 cm)</label>
+                <input id="m-buoy" type="number" min="0" max="500" step="1" value="0">
+              </div>
+              <div class="field">
+                <label for="m-noise">Noise Non-Tektonik (0 sampai 100%)</label>
+                <input id="m-noise" type="number" min="0" max="100" step="1" value="5">
+              </div>
+            </div>
+            <div class="manual-foot">
+              <p class="muted-text" id="manual-time">Agen tidak membaca kolom Sumber Sebenarnya; dipakai untuk mencatat alarm palsu. Pembacaan berikutnya: detik ke-0.</p>
+              <button type="submit" id="btn-manual" class="btn btn-ember">Kirim Input Manual</button>
+            </div>
+            <p class="form-error" id="manual-error" role="alert" hidden></p>
+          </form>
+        </section>
+
+        <section class="context-strip" aria-label="Ringkasan sensor dan studi kasus">
+          <article class="panel media-card">
+            <img class="card-photo" src="{{ url_for('static', filename='img/seismometer.jpg') }}" alt="Stasiun sensor seismometer BMKG terpasang di batuan vulkanik" width="995" height="357" loading="lazy">
+            <div class="media-card-body">
+              <p class="mono-kicker text-ember">SENSOR 01 · SEISMOMETER</p>
+              <h2 class="panel-title">Jaringan Stasiun BMKG</h2>
+              <p class="muted-text">Mendeteksi getaran tanah real-time dan estimasi magnitudo serta kedalaman episenter.</p>
+            </div>
+          </article>
+          <article class="panel media-card">
+            <img class="card-photo" src="{{ url_for('static', filename='img/inabuoy.jpg') }}" alt="Pelampung pendeteksi tsunami InaBuoy di laut lepas saat senja" width="1000" height="357" loading="lazy">
+            <div class="media-card-body">
+              <p class="mono-kicker text-ember">SENSOR 02 · INABUOY &amp; INATEWS</p>
+              <h2 class="panel-title">Konfirmasi Gelombang Laut</h2>
+              <p class="muted-text">Mengukur anomali tinggi muka laut dan tekanan gelombang menuju garis pantai.</p>
+            </div>
+          </article>
+          <article class="panel media-card">
+            <img class="card-photo" src="{{ url_for('static', filename='img/palu_fault.jpg') }}" alt="Peta relief topografi jalur sesar Palu-Koro dengan garis patahan tektonik" width="976" height="359" loading="lazy">
+            <div class="media-card-body">
+              <p class="mono-kicker text-ember">STUDI KASUS · PALU 2018 &amp; JAYAPURA 2023</p>
+              <h2 class="panel-title">Sesar Palu-Koro (M 7,4)</h2>
+              <p class="muted-text">Cetak biru pemodelan risiko gempa-tsunami dengan peringatan cepat di bawah 30 detik.</p>
+            </div>
+          </article>
+        </section>
+
+      </section>
+
+      <section id="view-rag" role="tabpanel" aria-labelledby="nav-tab-rag" class="view-stack" hidden>
+
+        <div class="panel rag-hero">
+          <div class="rag-hero-top">
+            <div class="rag-hero-copy">
+              <h2 class="headline-title">Kolaborasi Multi-Agen <span class="text-ember">Peringatan Dini Gempa</span></h2>
+              <p class="muted-text">Adaptasi arsitektur Multi-Agent RAG (Salve et al., arXiv:2412.05838v1, 2024). Pertanyaan pengguna didelegasikan ke 3 agen spesialis (SQL Telemetri Seismik, NoSQL InaTEWS/InaBuoy, dan Graph Materi), dijalankan di lingkungan eksekusi terpusat, lalu disintesis oleh Agen Generatif dengan mekanisme fallback otomatis.</p>
+            </div>
+            <dl class="rag-metrics" aria-label="Pengukuran eksekusi Multi-Agen RAG">
+              <div>
+                <dt class="label-sm">Latensi Eksekusi</dt>
+                <dd class="mono-lg text-ember" id="rag-metric-latency">–</dd>
+              </div>
+              <div>
+                <dt class="label-sm">Data Terambil</dt>
+                <dd class="mono-lg" id="rag-metric-records">–</dd>
+              </div>
+              <div>
+                <dt class="label-sm">Konteks Terkirim</dt>
+                <dd class="mono-lg" id="rag-metric-context">–</dd>
+              </div>
+            </dl>
+          </div>
+
+          <div class="rag-presets" role="group" aria-label="Pertanyaan uji Multi-Agen RAG">
+            <span class="label-sm">Pertanyaan Uji:</span>
+            <button type="button" class="btn btn-outline rag-preset" data-q="Kenapa fenomena gempa Jayapura 2023 lebih sulit diprediksi dibanding Palu 2018?">Jayapura 2023 vs Palu 2018</button>
+            <button type="button" class="btn btn-outline rag-preset" data-q="Apakah getaran 4,4 SR dari truk melintas akan memicu alarm palsu?">Truk 4,4 SR vs Alarm Palsu</button>
+            <button type="button" class="btn btn-outline rag-preset" data-q="Analisis risiko tsunami pada skenario gempa Palu 2018 M 7,4">Risiko Tsunami Palu M 7,4</button>
+            <button type="button" class="btn btn-outline rag-preset" data-q="Ringkas hasil simulasi sesi aktif saat ini">Ringkas Sesi Aktif</button>
+          </div>
+
+          <form id="rag-form" class="rag-form" novalidate>
+            <label for="rag-input" class="sr-only">Pertanyaan untuk Multi-Agen RAG</label>
+            <input id="rag-input" type="text" maxlength="600" placeholder="Tulis pertanyaan tentang sensor, sesi simulasi, studi kasus, atau arsitektur Multi-Agen RAG..." value="Kenapa fenomena gempa Jayapura 2023 lebih sulit diprediksi dibanding Palu 2018?">
+            <button type="submit" id="btn-run-rag" class="btn btn-ember">Jalankan Multi-Agen RAG</button>
+          </form>
+          <p class="form-error" id="rag-error" role="alert" hidden></p>
+
+          <ol class="pipeline-strip" id="rag-pipeline" aria-label="Tahapan Algorithm 1 sampai 4 Salve et al. 2024">
+            <li class="pipe-step" data-done="false">
+              <span class="mono-kicker text-ember">ALGORITMA 1 · QUERY GENERATION</span>
+              <code class="pipe-formula">Q_generated = f_agent(Q_user, S_schema)</code>
+              <span class="muted-text" id="pipe-0">Menunggu pertanyaan untuk memilih agen spesialis.</span>
+            </li>
+            <li class="pipe-step" data-done="false">
+              <span class="mono-kicker text-ember">ALGORITMA 2 · CENTRALIZED EXECUTION</span>
+              <code class="pipe-formula">R_query = g_db(Q_generated, D_connection)</code>
+              <span class="muted-text" id="pipe-1">Lingkungan eksekusi terpusat lintas sumber data.</span>
+            </li>
+            <li class="pipe-step" data-done="false">
+              <span class="mono-kicker text-ember">ALGORITMA 3 · GENERATIVE SYNTHESIS</span>
+              <code class="pipe-formula">A_response = h_gen(Q_user, R_query)</code>
+              <span class="muted-text" id="pipe-2">Sintesis jawaban Groq dengan fallback otomatis (Bagian 3.4.6).</span>
+            </li>
+          </ol>
+        </div>
+
+        <div class="rag-agents-grid" id="rag-agents-grid" aria-label="Tiga agen spesialis sumber data">
+          <article class="panel media-card rag-agent-card" data-agent="sql">
+            <img class="card-photo card-photo-sm" src="{{ url_for('static', filename='img/seismometer.jpg') }}" alt="Stasiun sensor seismometer BMKG" width="995" height="357" loading="lazy">
+            <div class="media-card-body">
+              <header class="panel-head">
+                <div>
+                  <p class="mono-kicker text-ember">AGEN 01 · SQL / TIME-SERIES</p>
+                  <h3 class="panel-title">Agen Telemetri Seismik</h3>
+                </div>
+                <span class="tag-box">BMKG</span>
+              </header>
+              <p class="schema-line" id="s-sql">Schema: Table riwayat_seismometer(bacaan, waktu_dtk, wilayah, magnitudo, kedalaman_km, noise)</p>
+              <p class="label-sm">Query Few-Shot yang Dihasilkan</p>
+              <pre class="code-box" id="q-sql">Belum dieksekusi. Tekan "Jalankan Multi-Agen RAG".</pre>
+              <p class="label-sm">Hasil Eksekusi Terpusat</p>
+              <p class="result-box" id="r-sql">Menunggu pertanyaan pengguna.</p>
+            </div>
+          </article>
+
+          <article class="panel media-card rag-agent-card" data-agent="nosql">
+            <img class="card-photo card-photo-sm" src="{{ url_for('static', filename='img/inabuoy.jpg') }}" alt="Pelampung InaBuoy di laut" width="1000" height="357" loading="lazy">
+            <div class="media-card-body">
+              <header class="panel-head">
+                <div>
+                  <p class="mono-kicker text-ember">AGEN 02 · NOSQL / TELEMETRI LAUT</p>
+                  <h3 class="panel-title">Agen InaTEWS &amp; InaBuoy</h3>
+                </div>
+                <span class="tag-box">MARITIM</span>
+              </header>
+              <p class="schema-line" id="s-nosql">Schema: Collection inabuoy { wilayah, waktu_dtk, potensi_inatews, anomali_cm }</p>
+              <p class="label-sm">Query Few-Shot yang Dihasilkan</p>
+              <pre class="code-box" id="q-nosql">Belum dieksekusi. Tekan "Jalankan Multi-Agen RAG".</pre>
+              <p class="label-sm">Hasil Eksekusi Terpusat</p>
+              <p class="result-box" id="r-nosql">Menunggu pertanyaan pengguna.</p>
+            </div>
+          </article>
+
+          <article class="panel media-card rag-agent-card" data-agent="graph">
+            <img class="card-photo card-photo-sm" src="{{ url_for('static', filename='img/palu_fault.jpg') }}" alt="Peta jalur sesar Palu-Koro" width="976" height="359" loading="lazy">
+            <div class="media-card-body">
+              <header class="panel-head">
+                <div>
+                  <p class="mono-kicker text-ember">AGEN 03 · DOKUMEN / GRAPH RAG</p>
+                  <h3 class="panel-title">Agen Materi &amp; Referensi</h3>
+                </div>
+                <span class="tag-box">MD/PDF</span>
+              </header>
+              <p class="schema-line" id="s-graph">Schema: Graph (:Kasus)-[:SESAR]-&gt;(:Sesar), (:AturanAgen)-[:SARING]-&gt;(:Noise), Docs(*.md)</p>
+              <p class="label-sm">Query Few-Shot yang Dihasilkan</p>
+              <pre class="code-box" id="q-graph">Belum dieksekusi. Tekan "Jalankan Multi-Agen RAG".</pre>
+              <p class="label-sm">Hasil Eksekusi Terpusat</p>
+              <p class="result-box" id="r-graph">Menunggu pertanyaan pengguna.</p>
+            </div>
+          </article>
+        </div>
+
+        <section class="panel synth-panel" aria-labelledby="synth-heading" aria-live="polite">
+          <header class="panel-head">
+            <div>
+              <h3 id="synth-heading" class="panel-title">Sintesis Agen Generatif (Konteks Teragregasi)</h3>
+              <p class="mono-sm muted-text" id="synth-mode">Mode: menunggu eksekusi</p>
+            </div>
+            <span class="status-badge" id="synth-badge" data-level="MONITORING">SIAP EKSEKUSI</span>
+          </header>
+          <p class="synth-answer" id="synth-answer">Pilih salah satu pertanyaan uji di atas atau ketik pertanyaan sendiri lalu tekan <strong>Jalankan Multi-Agen RAG</strong> untuk melihat alur Algorithm 1 sampai 4 (Query Generation, Centralized Execution, dan Generative Synthesis).</p>
+          <div class="synth-meta">
+            <span>EKSEKUSI: TERPUSAT (MODULAR)</span>
+            <span id="synth-cmin">AMBANG SIMULASI: C_MIN 85%</span>
+            <span>REFERENSI: SALVE ET AL. (ARXIV:2412.05838V1)</span>
+          </div>
+        </section>
+
+      </section>
+
+      <section id="view-logic" role="tabpanel" aria-labelledby="nav-tab-logic" class="view-stack" hidden>
+        <div class="logic-grid">
+          <article class="panel">
+            <h2 class="headline-title">Cara Agen Rasional Memutuskan</h2>
+            <p class="muted-text">Pseudocode dari materi presentasi Kelompok 1. Baris yang dieksekusi pada pembacaan terakhir disorot agar alur percabangan keputusan agen terlihat langsung.</p>
+
+            <div class="formula-box">
+              <p class="mono-kicker text-ember">RUMUS KEYAKINAN DI SIMULASI INI</p>
+              <p class="formula-eq"><code>keyakinan = (0,55 × sinyal + 0,45 × konsistensi) × faktor noise</code></p>
+              <ul class="formula-list">
+                <li><strong>Sinyal</strong> naik linear dari 0 di 3,0&nbsp;SR sampai penuh di 5,5&nbsp;SR.</li>
+                <li><strong>Konsistensi</strong> penuh jika ada 3 pembacaan ≥ 4,0&nbsp;SR dalam riwayat 6 bacaan.</li>
+                <li><strong>Faktor noise</strong> = 1 − 0,9 × rata-rata noise 3 pembacaan terakhir.</li>
+                <li><strong>Skor tsunami</strong> = 70% InaTEWS + 30% InaBuoy (jenuh di 50 cm). Di atas 0,6 = evakuasi.</li>
+              </ul>
+              <p class="mono-sm muted-text">Bobot di atas adalah parameter simulasi buatan kelompok, bukan standar operasional BMKG.</p>
+            </div>
+
+            <pre class="pseudo" id="pseudo" aria-label="Pseudocode Model-Based Rational Agent"><code><span data-l="init" data-on="true">INITIALIZE state ← NORMAL</span>
+<span data-l="loop">LOOP forever:</span>
+<span data-l="read">  percept ← READ(seismometer, inatews, inabuoy)</span>
+<span data-l="update">  state ← UPDATE_STATE(state, percept)</span>
+<span data-l="cand">  IF state.event_candidate = TRUE:</span>
+<span data-l="est">    event ← ESTIMATE(percept, history)</span>
+<span data-l="evstate">    state ← UPDATE_EVENT_STATE(state, event)</span>
+<span data-l="conf">    IF event.confidence &gt;= C_MIN:</span>
+<span data-l="tsu">      IF TSUNAMI_RISK(event) = HIGH:</span>
+<span data-l="tsu-a">        alert ← "TSUNAMI / EVACUATE"</span>
+<span data-l="eq">      ELSE IF THREAT_LEVEL(event) &gt;= WARNING:</span>
+<span data-l="eq-a">        alert ← "EARTHQUAKE / PROTECT YOURSELF"</span>
+<span data-l="mon">      ELSE:</span>
+<span data-l="mon-a">        alert ← "MONITORING"</span>
+<span data-l="pub">      IF alert requires public warning:</span>
+<span data-l="eas">        ACTIVATE_TV_EAS(alert, location, action)</span>
+<span data-l="active">        state.alert_status ← ACTIVE</span>
+<span data-l="save">  SAVE(state)</span>
+<span data-l="wait">  WAIT(next_sensor_update)</span></code></pre>
+          </article>
+
+          <div class="logic-side">
+            <article class="panel">
+              <h2 class="headline-title">Kerangka PEAS</h2>
+              <dl class="peas-list">
+                <div class="peas-item">
+                  <dt><span class="peas-code">P</span> Performance Measure</dt>
+                  <dd>Peringatan dini sangat cepat (&lt; 30 detik; simulasi lokal &lt; 2 detik), akurasi deteksi confidence ≥ C_MIN (85%), alarm palsu seminimal mungkin, dan pesan singkat bahasa Indonesia.</dd>
+                </div>
+                <div class="peas-item">
+                  <dt><span class="peas-code">E</span> Environment</dt>
+                  <dd>Wilayah rawan gempa dan tsunami Indonesia (Palu 2018, Sesar Palu Koro, Jayapura 2023), getaran non-tektonik (truk, tambang), latensi dan packet loss telemetri, serta masyarakat dengan respons beragam.</dd>
+                </div>
+                <div class="peas-item">
+                  <dt><span class="peas-code">A</span> Actuators</dt>
+                  <dd>TV Digital EAS: break-in layar merah kontras, teks instruktif singkat, sirene, keluaran level peringatan (TSUNAMI / EVACUATE, EARTHQUAKE / PROTECT YOURSELF, MONITORING), serta SAVE(state).</dd>
+                </div>
+                <div class="peas-item">
+                  <dt><span class="peas-code">S</span> Sensors</dt>
+                  <dd>Seismometer (jaringan BMKG), InaTEWS (potensi tsunami dari kedalaman dan mekanisme sesar), InaBuoy (anomali tinggi dan tekanan gelombang laut), dan indikator noise.</dd>
+                </div>
+              </dl>
+            </article>
+
+            <article class="panel">
+              <h3 class="panel-title">Single-Agent vs Multi-Agent RAG (Tabel 2, Salve et al. 2024)</h3>
+              <div class="table-wrap" tabindex="0" role="region" aria-label="Perbandingan Single-Agent RAG dan Multi-Agent RAG">
+                <table class="data-table data-table-compact">
+                  <thead>
+                    <tr>
+                      <th scope="col">Aspek</th>
+                      <th scope="col">Single-Agent RAG</th>
+                      <th scope="col">Multi-Agent RAG</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <td>Efisiensi token</td>
+                      <td>Terbatas kapasitas konteks saat semua skema digabung dalam satu prompt</td>
+                      <td>Desentralisasi skema per agen menekan token query, meski koordinasi lintas agen perlu dijaga</td>
+                    </tr>
+                    <tr>
+                      <td>Penanganan konteks</td>
+                      <td>Kuat pada bukti tunggal, namun kesulitan menghadapi perubahan konteks dinamis</td>
+                      <td>Agen spesialis menjaga akurasi tiap basis data; integrasi lintas sumber tetap kompleks</td>
+                    </tr>
+                    <tr>
+                      <td>Skalabilitas</td>
+                      <td>Efektif untuk tugas terfokus skala kecil, kurang cocok untuk banyak basis data</td>
+                      <td>Modular dengan distribusi tugas; sumber sensor atau basis data baru ditambah sebagai agen baru</td>
+                    </tr>
+                    <tr>
+                      <td>Akses pengetahuan</td>
+                      <td>Menggabungkan memori parametrik dan indeks statis, terbatas untuk pembaruan real-time</td>
+                      <td>Kolaborasi multi-agen membantu validasi dan perluasan pengetahuan lintas sumber</td>
+                    </tr>
+                    <tr>
+                      <td>Keragaman sumber data</td>
+                      <td>Umumnya teks terindeks tunggal; kewalahan menangani basis data heterogen</td>
+                      <td>Mendukung relasional (SQL), NoSQL/dokumen, graf (Cypher), dan teks secara bersamaan</td>
+                    </tr>
+                    <tr>
+                      <td>Koordinasi &amp; komunikasi</td>
+                      <td>Model tunggal sehingga interaksi terbatas</td>
+                      <td>Lingkungan eksekusi terpusat menyatukan hasil agen secara terstruktur</td>
+                    </tr>
+                    <tr>
+                      <td>Fleksibilitas aplikasi</td>
+                      <td>Cocok untuk satu domain sempit</td>
+                      <td>Adaptif untuk berbagai lingkungan polyglot (telemetri gempa, maritim, dan dokumen)</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <section id="view-history" role="tabpanel" aria-labelledby="nav-tab-history" class="view-stack" hidden>
+        <div class="panel">
+          <header class="panel-head">
+            <div>
+              <h2 class="headline-title">Log Pembacaan Sensor</h2>
+              <p class="muted-text" id="log-count">0 pembacaan di sesi ini</p>
+            </div>
+            <button type="button" id="btn-history-reset" class="btn btn-outline">Hapus Log Sesi</button>
+          </header>
+          <div class="table-wrap" tabindex="0" role="region" aria-label="Tabel riwayat pembacaan sensor">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th scope="col">#</th>
+                  <th scope="col">Detik</th>
+                  <th scope="col">Magnitudo</th>
+                  <th scope="col">Noise</th>
+                  <th scope="col">InaTEWS</th>
+                  <th scope="col">InaBuoy</th>
+                  <th scope="col">Sumber Sebenarnya</th>
+                  <th scope="col">Agen Refleks</th>
+                  <th scope="col">Agen Rasional</th>
+                  <th scope="col">Keyakinan</th>
+                </tr>
+              </thead>
+              <tbody id="log-body">
+                <tr class="log-empty">
+                  <td colspan="10">Belum ada pembacaan. Buka tab Simulator lalu kirim pembacaan sensor untuk merekam log perbandingan kedua agen.</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+    </main>
+
+    <footer class="footer">
+      <div class="footer-inner">
+        <p><strong>Kelompok 1:</strong> M. Zidan Wahyudi, Rogelio Morero T, Iyaas Nurfath, Juan Hafid S.</p>
+        <p class="mono-sm muted-text">Seluruh angka sensor adalah data simulasi, bukan rekaman resmi BMKG. Info gempa asli: <a href="https://www.bmkg.go.id" target="_blank" rel="noopener">bmkg.go.id</a>.</p>
+      </div>
+    </footer>
+  </div>
+
+  <aside class="chat-drawer" id="chat" aria-labelledby="chat-title" hidden>
+    <header class="chat-head">
+      <div>
+        <h2 id="chat-title" class="panel-title">Tanya AI</h2>
+        <p class="mono-sm muted-text" id="chat-status">Mengecek koneksi Groq...</p>
+      </div>
+      <div class="chat-head-actions">
+        <button type="button" id="chat-clear" class="btn btn-ghost btn-compact">Bersihkan</button>
+        <button type="button" id="chat-close" class="btn btn-outline btn-compact">Tutup</button>
+      </div>
+    </header>
+
+    <div class="chat-log" id="chat-log" aria-live="polite">
+      <div class="chat-empty" id="chat-empty">
+        <p class="muted-text">AI menjawab berdasarkan materi Kelompok 1, referensi Multi-Agent RAG, dan log simulasi aktif. Keputusan peringatan tetap dihitung oleh kode agen.</p>
+        <div class="suggests" id="suggests">
+          <button type="button" class="suggest">Kenapa agen refleks tertipu truk?</button>
+          <button type="button" class="suggest">Apa arti C_MIN 85%?</button>
+          <button type="button" class="suggest">Jelaskan hasil simulasi terakhir</button>
+          <button type="button" class="suggest">Apa beda Multi-Agent RAG dan Single-Agent RAG?</button>
+        </div>
+      </div>
+    </div>
+
+    <form class="chat-form" id="chat-form">
+      <label for="chat-input" class="sr-only">Pertanyaan untuk AI</label>
+      <textarea id="chat-input" rows="2" maxlength="600" placeholder="Tulis pertanyaan tentang agen, sensor, atau hasil simulasi..."></textarea>
+      <button type="submit" id="chat-send" class="btn btn-ember">Kirim</button>
+    </form>
+  </aside>
+
+  <dialog class="eas" id="eas" aria-labelledby="eas-headline" aria-describedby="eas-detail">
+    <div class="eas-shell">
+      <header class="eas-top">
+        <div class="eas-top-left">
+          <span class="eas-tag">TV DIGITAL EAS</span>
+          <span class="eas-meta">SIARAN DIHENTIKAN DARURAT · DETEKSI AGEN RASIONAL</span>
+        </div>
+        <div class="eas-mode-switch" role="group" aria-label="Pratinjau level peringatan">
+          <button type="button" id="eas-mode-eq" class="btn btn-eas-outline" aria-pressed="true">Mode Gempa</button>
+          <button type="button" id="eas-mode-tsu" class="btn btn-eas-outline" aria-pressed="false">Mode Tsunami</button>
+        </div>
+      </header>
+
+      <div class="eas-main">
+        <div class="eas-copy">
+          <p class="eas-kicker" id="eas-kicker">PERINGATAN DINI GEMPA BUMI</p>
+          <h2 class="eas-headline" id="eas-headline">MERUNDUK, LINDUNGI KEPALA, MENJAUH DARI KACA!</h2>
+          <p class="eas-detail" id="eas-detail">Agen rasional mendeteksi gempa tektonik kuat dengan keyakinan mencapai ambang C_MIN.</p>
+          <ol class="eas-steps" id="eas-actions"></ol>
+        </div>
+
+        <aside class="eas-telemetry" aria-label="Ringkasan telemetri darurat">
+          <img class="eas-photo" src="{{ url_for('static', filename='img/palu_fault.jpg') }}" alt="Peta zona sesar dan potensi terdampak" width="976" height="359">
+          <div class="eas-tele-body">
+            <div class="eas-tele-head">
+              <span>SUMBER</span>
+              <span class="text-ember">BMKG · INATEWS · INABUOY</span>
+            </div>
+            <dl class="eas-tele-grid">
+              <div>
+                <dt>MAGNITUDO</dt>
+                <dd id="eas-mag">–</dd>
+              </div>
+              <div>
+                <dt>KEDALAMAN</dt>
+                <dd id="eas-depth">–</dd>
+              </div>
+              <div>
+                <dt>RESPONS</dt>
+                <dd class="text-ember" id="eas-latency">–</dd>
+              </div>
+              <div>
+                <dt>SIRENE</dt>
+                <dd class="text-sulfur" id="eas-siren-label">AKTIF</dd>
+              </div>
+            </dl>
+          </div>
+        </aside>
+      </div>
+
+      <footer class="eas-foot">
+        <span class="eas-disclaimer">SIMULASI KELOMPOK 1, BUKAN PERINGATAN RESMI BMKG</span>
+        <div class="eas-controls">
+          <button type="button" id="eas-mute" class="btn btn-eas-outline" aria-pressed="false">Matikan Sirene</button>
+          <button type="button" id="eas-close" class="btn btn-eas-solid">Tutup Layar Peringatan</button>
+        </div>
+      </footer>
+    </div>
+  </dialog>
+
+  <script src="{{ url_for('static', filename='js/chart.js') }}" defer></script>
+  <script src="{{ url_for('static', filename='js/app.js') }}" defer></script>
+  <script src="{{ url_for('static', filename='js/chat.js') }}" defer></script>
+</body>
+</html>
