@@ -6,7 +6,7 @@ from dataclasses import dataclass, field
 
 from .percept import Level, Percept
 
-CANDIDATE_MAGNITUDE = 4.0  # Rule 1 SRA dan syarat kandidat gempa untuk agen rasional
+CANDIDATE_MAGNITUDE = 4.0 
 TSUNAMI_HIGH = 0.6
 QUIET_TO_CLEAR = 3
 HISTORY_SIZE = 6
