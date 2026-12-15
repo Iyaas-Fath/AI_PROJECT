@@ -22,8 +22,6 @@ class Level(IntEnum):
         }[self]
 
 
-# Sumber getaran adalah "kebenaran simulasi": dipakai untuk menghitung alarm palsu,
-# tidak pernah dibaca oleh agen.
 SOURCES = {
     "tektonik": "Gempa tektonik",
     "truk": "Truk besar melintas",
